@@ -10,7 +10,14 @@ Artisan::command('inspire', function () {
 
 /*
 |--------------------------------------------------------------------------
-| EPC queue: jobs run only when you click "Fetch EPC for All" in admin.
-| No automatic queue processing (no schedule here).
-| That button creates jobs for remaining data and starts the worker via run-worker.
+| EPC queue: "Fetch EPC for All" dispatches jobs and starts worker via CLI.
+| If background worker cannot start (e.g. exec disabled), run this every minute:
+|   php artisan schedule:run
+| Or run worker manually: php artisan queue:work database --queue=FlexiDb --stop-when-empty
 */
+Schedule::command('queue:work', [
+    'connection' => config('queue.default', 'database'),
+    '--queue' => 'FlexiDb',
+    '--stop-when-empty' => true,
+    '--max-jobs' => 500,
+])->everyMinute()->withoutOverlapping(10)->runInBackground();

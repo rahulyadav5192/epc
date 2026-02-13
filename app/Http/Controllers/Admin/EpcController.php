@@ -108,16 +108,30 @@ class EpcController extends Controller
     }
 
     /**
-     * Start queue worker in a background process so this request returns quickly.
-     * Other tabs can load; progress is shown via polling.
+     * Start queue worker as a separate CLI process (not HTTP) so web workers stay free.
+     * New tabs load normally; progress is shown via polling.
      */
     private function startWorkerInBackground(): void
     {
-        $url = url(route('admin.epc-records.run-worker'));
+        $php = (defined('PHP_BINARY') && PHP_BINARY !== '') ? PHP_BINARY : 'php';
+        $artisan = base_path('artisan');
+        $connection = config('queue.default', 'database');
+        $cwd = base_path();
+
+        $command = sprintf(
+            '%s %s queue:work %s --queue=%s --stop-when-empty --no-interaction',
+            escapeshellarg($php),
+            escapeshellarg($artisan),
+            $connection,
+            self::QUEUE_NAME
+        );
+
         if (PHP_OS_FAMILY === 'Windows') {
-            exec('start /B curl -s ' . escapeshellarg($url) . ' > NUL 2>&1');
+            $run = 'cd /d ' . escapeshellarg($cwd) . ' && ' . $command . ' > NUL 2>&1';
+            pclose(popen('start /B cmd /c "' . $run . '"', 'r'));
         } else {
-            exec('curl -s ' . escapeshellarg($url) . ' > /dev/null 2>&1 &');
+            $run = 'cd ' . escapeshellarg($cwd) . ' && ' . $command . ' > /dev/null 2>&1 &';
+            exec($run);
         }
     }
 
